@@ -1,0 +1,19 @@
+[Unit]
+Description=Aircrafts local kiosk static server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=@KIOSK_USER@
+EnvironmentFile=-/etc/aircrafts/kiosk.env
+ExecStart=/opt/aircrafts/bin/kiosk-server.sh
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

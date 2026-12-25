@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Aircrafts Chromium kiosk
+Comment=Aircrafts touchscreen dashboard
+Exec=/opt/aircrafts/bin/kiosk-browser.sh
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

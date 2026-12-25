@@ -1,0 +1,428 @@
+:root {
+  color: #edf6ff;
+  background: #07111f;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+}
+
+.screen-blanker {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: #000;
+  cursor: none;
+}
+
+.app-shell,
+.detail-view {
+  width: 100%;
+  height: 100%;
+  min-width: 320px;
+  background: radial-gradient(circle at 30% 0%, #112a43 0, #07111f 52%);
+}
+
+.app-header {
+  height: 72px;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #27415a;
+  background: rgba(5, 15, 28, 0.9);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  color: #07111f;
+  background: #66d7ff;
+  font-size: 24px;
+}
+
+.brand strong,
+.brand small {
+  display: block;
+}
+
+.brand strong {
+  font-size: 18px;
+}
+
+.brand small,
+.detail-header span {
+  margin-top: 2px;
+  color: #94aac0;
+  font-size: 12px;
+}
+
+.status-line {
+  color: #7ce0a3;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-line--error {
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: #fff;
+  background: #a92c3c;
+}
+
+.back-button {
+  min-width: 76px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 7px;
+  color: #a9bfd2;
+  background: transparent;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.aircraft-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px 0;
+  background: rgba(5, 15, 28, 0.5);
+}
+
+.aircraft-search__label {
+  color: #a9bfd2;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.aircraft-search input {
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #31516d;
+  border-radius: 9px;
+  color: #edf6ff;
+  background: #0c1d2d;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.aircraft-search input::placeholder {
+  color: #668197;
+}
+
+.aircraft-search__clear {
+  min-width: 62px;
+  min-height: 42px;
+  border: 1px solid #31516d;
+  border-radius: 9px;
+  color: #06111d;
+  background: #66d7ff;
+  font-weight: 900;
+}
+
+.view-content {
+  height: calc(100% - 72px);
+}
+
+.center-state {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #b9c9d8;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.center-state--error {
+  color: #ff9ba8;
+}
+
+.aircraft-list {
+  height: calc(100% - 49px);
+  padding: 7px 10px 10px;
+  overflow-y: auto;
+  scrollbar-color: #31516d transparent;
+}
+
+.aircraft-list--drag-scroll {
+  cursor: grab;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.aircraft-list--drag-scroll:active {
+  cursor: grabbing;
+}
+
+.aircraft-list--drag-scroll .aircraft-row {
+  touch-action: pan-y;
+}
+
+.aircraft-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.2fr) minmax(130px, 1fr) minmax(105px, 0.85fr) minmax(90px, 0.7fr) 22px;
+  width: 100%;
+  min-height: 66px;
+  margin-bottom: 7px;
+  padding: 8px 12px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #243e57;
+  border-radius: 10px;
+  color: #edf6ff;
+  text-align: left;
+  background: linear-gradient(100deg, #102337, #0b1a2a);
+  cursor: pointer;
+}
+
+.aircraft-row:active {
+  background: #183c58;
+}
+
+.aircraft-row__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aircraft-row__identity small {
+  min-width: 0;
+  overflow: hidden;
+  color: #94aac0;
+  font-size: 13px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.aircraft-row__identity strong {
+  overflow: hidden;
+  font-size: 20px;
+  text-overflow: ellipsis;
+}
+
+.interesting-badge {
+  display: inline-flex;
+  padding: 4px 7px;
+  border: 1px solid #ffc04e;
+  border-radius: 999px;
+  color: #1d1200;
+  background: #ffb52e;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.aircraft-row__metric {
+  font-size: 16px;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aircraft-row__metric--owner {
+  color: #d7e7f6;
+}
+
+.aircraft-row__metric small {
+  display: block;
+  margin-bottom: 2px;
+  color: #819ab0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.aircraft-row__chevron {
+  color: #66d7ff;
+  font-size: 30px;
+}
+
+.inline-error {
+  margin-bottom: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: #fff;
+  background: #a92c3c;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.detail-header {
+  height: 72px;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid #27415a;
+  background: rgba(5, 15, 28, 0.9);
+}
+
+.back-button {
+  color: #06111d;
+  background: #66d7ff;
+}
+
+.detail-header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.detail-content {
+  display: grid;
+  grid-template-columns: minmax(280px, 42%) 1fr;
+  height: calc(100% - 72px);
+  padding: 12px;
+  gap: 14px;
+}
+
+.detail-photo {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #29445d;
+  border-radius: 10px;
+  background: #0a1826;
+}
+
+.detail-photo img,
+.photo-placeholder {
+  width: 100%;
+  height: 100%;
+}
+
+.detail-photo img {
+  display: block;
+  object-fit: contain;
+  background: #06111d;
+}
+
+.detail-photo__label {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid #31516d;
+  border-radius: 999px;
+  color: #edf6ff;
+  background: rgba(5, 15, 28, 0.86);
+  font-size: 12px;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-placeholder {
+  display: grid;
+  place-items: center;
+  color: #8ca3b8;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.detail-grid div {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #243e57;
+  border-radius: 9px;
+  background: #0d1e2f;
+}
+
+.detail-grid dt {
+  margin-bottom: 3px;
+  color: #819ab0;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.detail-grid dd {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.detail-grid__secondary {
+  display: block;
+  margin-top: 2px;
+  color: #7ce0a3;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.detail-interesting-reason {
+  border-color: #ffb52e !important;
+  background: #241a08 !important;
+}
+
+@media (max-width: 600px) {
+  .app-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .status-line {
+    position: absolute;
+    top: 53px;
+    left: 66px;
+    font-size: 10px;
+  }
+
+  .brand small {
+    display: none;
+  }
+}
