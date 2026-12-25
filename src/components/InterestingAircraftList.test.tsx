@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { InterestingAircraftList } from "./InterestingAircraftList";
 import type { InterestingAircraft } from "../domain";
+import { getTopInterestingReason } from "../interestingReasons";
 
 const buildAircraft = (index: number): InterestingAircraft => ({
   hex: `A${index.toString().padStart(5, "0")}`,
@@ -49,6 +50,46 @@ describe("InterestingAircraftList", () => {
     );
 
     expect(screen.getByText("Emergency squawk 7700, Watchlist: Dad's plane, Rare type HDJT")).toBeInTheDocument();
+  });
+
+  it("shows the highest-priority reason as a severity pill", () => {
+    const reasons = [
+      "first_sighting,emergency_squawk_7700,military",
+      "helicopter,military",
+      "first_time,watchlist:Dad's plane",
+      "first_sighting",
+      "circling",
+      "unknown_reason"
+    ];
+    render(
+      <InterestingAircraftList
+        aircraft={reasons.map((reason, index) => ({ ...buildAircraft(index), reason }))}
+        emptyMessage="No interesting aircraft"
+        error={null}
+        infoByHex={new Map()}
+        loading={false}
+        onSelect={() => undefined}
+      />
+    );
+
+    const rows = screen.getAllByRole("button");
+    const pill = (index: number) => rows[index].querySelector(".interesting-badge");
+    expect(pill(0)).toHaveTextContent("Emergency");
+    expect(pill(0)).toHaveClass("interesting-badge--emergency");
+    expect(pill(1)).toHaveTextContent("Military");
+    expect(pill(1)).toHaveClass("interesting-badge--military");
+    expect(pill(2)).toHaveClass("interesting-badge--watchlist");
+    expect(pill(3)).toHaveTextContent("New");
+    expect(pill(3)).toHaveClass("interesting-badge--first_sighting");
+    expect(pill(4)).toHaveClass("interesting-badge--circling");
+    expect(pill(5)).toBeNull();
+    expect(screen.queryByText("Interesting")).not.toBeInTheDocument();
+    expect(screen.getByText("First sighting, Emergency squawk 7700, Military")).toBeInTheDocument();
+  });
+
+  it("treats an emergency squawk without a reason token as emergency", () => {
+    expect(getTopInterestingReason("first_sighting", "7600")?.kind).toBe("emergency");
+    expect(getTopInterestingReason("first_sighting", "1200")?.kind).toBe("first_sighting");
   });
 
   it("decodes escaped watchlist notes after splitting reason tokens", () => {

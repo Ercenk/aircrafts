@@ -116,6 +116,11 @@ sudo deployment/scripts/rollback.sh 20260829T120000Z-1234
 
 Keep at least one known-good release until the new one has passed verification.
 
+`update.sh` publishes only the built app. After changes to
+`deployment/kiosk_server.py`, the systemd unit, or other deployment files,
+rerun `sudo deployment/scripts/install.sh --dist "$PWD/dist"` from the
+updated checkout. It keeps the existing `/etc/aircrafts/kiosk.env`.
+
 ## Boot verification
 
 Run this from the Wayland desktop after a reboot:
@@ -138,6 +143,34 @@ deployment/scripts/diagnose.sh
 systemctl --no-pager status aircrafts-kiosk-server.service
 journalctl -u aircrafts-kiosk-server.service -b --no-pager
 ```
+
+### Kiosk server log
+
+The Pi's journal is cleared on reboot, so the kiosk server also writes a
+rotating log that persists (1 MB per file, current plus 3 backups):
+
+```sh
+tail -F /var/log/aircrafts/kiosk-server.log
+ls -l /var/log/aircrafts/
+```
+
+It records startup settings, each failed or retried upstream request (path,
+duration, error), upstream requests slower than 2 s, and `UI connection_error`
+/ `UI connection_recovered` lines when the screen starts or stops showing a
+connection error. Fast successful requests are not logged. Set
+`KIOSK_LOG_FILE` in `/etc/aircrafts/kiosk.env` to change the path (the
+service can only write under `/var/log/aircrafts`), or leave it empty to log
+only to the journal.
+
+The proxy retries idempotent API and enrichment GETs on DNS failures, refused
+or reset connections, timeouts, and HTTP 502/503/504. It makes up to 3
+attempts and finishes every proxied request, including DNS lookups (capped at
+2 s each) and slow response bodies, within 15 s. Each attempt has a 3 s
+connect and 8 s read timeout. It does not retry other HTTP errors. If DNS
+fails or stalls, it reuses the upstream's last resolved address for up to an
+hour. The dashboard keeps showing the last good data
+and shows the connection error only after 3 consecutive failed polls or once
+its data is 30 s old.
 
 Check that the FastAPI host is reachable from the Pi, that the configured
 `KIOSK_API_BASE_URL` has no typo, and that the display output is connected.

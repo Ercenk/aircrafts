@@ -28,6 +28,7 @@ install -m 0755 "$SCRIPT_DIR/bin/kiosk-browser.sh" "$APP_ROOT/bin/kiosk-browser.
 install -m 0755 "$SCRIPT_DIR/scripts/set-landscape.sh" "$APP_ROOT/bin/set-landscape.sh"
 install -d -m 0755 /etc/aircrafts
 chmod 0755 /etc/aircrafts
+install -d -m 0755 -o "$KIOSK_USER" -g "$(id -gn "$KIOSK_USER")" /var/log/aircrafts
 if [[ ! -e /etc/aircrafts/kiosk.env ]]; then
   install -m 0644 "$SCRIPT_DIR/config/kiosk.env.example" /etc/aircrafts/kiosk.env
   sed -i "s|^KIOSK_APP_ROOT=.*|KIOSK_APP_ROOT=$APP_ROOT|" /etc/aircrafts/kiosk.env

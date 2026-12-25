@@ -1,5 +1,5 @@
 import type { InterestingAircraft } from "../domain";
-import { formatInterestingReasons } from "../interestingReasons";
+import { formatInterestingReasons, getTopInterestingReason } from "../interestingReasons";
 import type { AircraftInfoMap } from "../useAircraftInfoLookup";
 import { useDragScroll } from "../useDragScroll";
 
@@ -20,6 +20,11 @@ const formatSeen = (timestamp: number | null): string => {
     hour: "2-digit",
     minute: "2-digit"
   });
+};
+
+const topReason = (reason: string | null) => {
+  const top = getTopInterestingReason(reason);
+  return top && <span className={`interesting-badge interesting-badge--${top.kind}`}>{top.label}</span>;
 };
 
 export function InterestingAircraftList({
@@ -59,7 +64,7 @@ export function InterestingAircraftList({
             {infoByHex.get(item.hex)?.registration && infoByHex.get(item.hex)?.registration !== item.lastFlight && (
               <small>{infoByHex.get(item.hex)?.registration}</small>
             )}
-            <span className="interesting-badge">Interesting</span>
+            {topReason(item.reason)}
           </span>
           <span className="aircraft-row__metric">
             <small>Reason</small>

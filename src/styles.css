@@ -253,6 +253,39 @@ button {
   text-transform: uppercase;
 }
 
+.interesting-row .interesting-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.interesting-badge--emergency {
+  border-color: #ff6b6b;
+  color: #fff;
+  background: #c62828;
+}
+
+.interesting-badge--watchlist {
+  border-color: #6ea8ff;
+  color: #fff;
+  background: #1d4ed8;
+}
+
+.interesting-badge--rare_type,
+.interesting-badge--very_low_altitude,
+.interesting-badge--circling,
+.interesting-badge--helicopter,
+.interesting-badge--many_times {
+  border-color: #7d8a99;
+  color: #edf6ff;
+  background: #263345;
+}
+
+.interesting-badge--first_sighting {
+  border-color: #9aa4b1;
+  color: #fff;
+  background: #555f6b;
+}
+
 .aircraft-row__metric {
   font-size: 16px;
   font-weight: 700;

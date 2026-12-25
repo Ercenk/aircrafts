@@ -46,3 +46,24 @@ export const formatInterestingReasons = (reason: string | null, separator: strin
 
 export const isEmergencySquawk = (squawk: string | null): boolean =>
   squawk === "7700" || squawk === "7600" || squawk === "7500";
+
+const REASON_PRIORITY: { kind: ReasonKind; label: string }[] = [
+  { kind: "emergency", label: "Emergency" },
+  { kind: "military", label: "Military" },
+  { kind: "watchlist", label: "Watchlist" },
+  { kind: "rare_type", label: "Rare" },
+  { kind: "very_low_altitude", label: "Low alt" },
+  { kind: "circling", label: "Circling" },
+  { kind: "helicopter", label: "Helicopter" },
+  { kind: "first_sighting", label: "New" },
+  { kind: "many_times", label: "Frequent" }
+];
+
+export const getTopInterestingReason = (
+  reason: string | null,
+  squawk: string | null = null
+): { kind: ReasonKind; label: string } | null => {
+  const kinds = new Set(parseInterestingReasons(reason).map(({ kind }) => kind));
+  if (isEmergencySquawk(squawk)) kinds.add("emergency");
+  return REASON_PRIORITY.find(({ kind }) => kinds.has(kind)) ?? null;
+};
