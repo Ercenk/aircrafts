@@ -31,13 +31,19 @@ describe("AircraftDetail", () => {
   it("explains why an aircraft is interesting", async () => {
     render(
       <AircraftDetail
-        aircraft={{ ...routineAircraft, interesting: true, interestingReason: "first_sighting,rare_type_HDJT" }}
+        aircraft={{
+          ...routineAircraft,
+          interesting: true,
+          interestingReason: " first_time, rare_type_HDJT, watchlist:Dad's plane, emergency_general, very_low_altitude, many_times "
+        }}
         onBack={() => undefined}
       />
     );
 
     expect(screen.getByText("Why interesting?")).toBeInTheDocument();
-    expect(screen.getByText("First sighting · Rare type: HDJT")).toBeInTheDocument();
+    expect(screen.getByText(
+      "First sighting · Rare type HDJT · Watchlist: Dad's plane · Emergency general · Very low altitude · Many times"
+    )).toBeInTheDocument();
     await waitFor(() => expect(mockedFetchAircraftInfo).toHaveBeenCalled());
   });
 

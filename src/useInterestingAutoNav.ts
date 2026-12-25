@@ -1,53 +1,20 @@
 import { useEffect, useRef } from "react";
 import type { Aircraft } from "./domain";
+import { isEmergencySquawk, parseInterestingReasons } from "./interestingReasons";
 
 export const getInterestingScore = (aircraft: Aircraft): number => {
   if (!aircraft.interesting) return 0;
-  const reason = aircraft.interestingReason?.toLowerCase() ?? "";
-  const squawk = aircraft.squawk ?? "";
-  let score = 100;
-
-  if (
-    reason.includes("emergency") ||
-    reason.includes("7700") ||
-    reason.includes("7600") ||
-    reason.includes("7500") ||
-    squawk === "7700" ||
-    squawk === "7600" ||
-    squawk === "7500"
-  ) {
-    score += 1000;
-  }
-
-  if (reason.includes("military") || reason.includes("mil") || reason.includes("police") || reason.includes("gov")) {
-    score += 800;
-  }
-
-  if (reason.includes("watchlist")) {
-    score += 700;
-  }
-
-  if (reason.includes("rare")) {
-    score += 600;
-  }
-
-  if (reason.includes("low")) {
-    score += 500;
-  }
-
-  if (reason.includes("circling") || reason.includes("circle")) {
-    score += 400;
-  }
-
-  if (reason.includes("helicopter") || reason.includes("heli") || reason.includes("rotor")) {
-    score += 300;
-  }
-
-  if (reason.includes("first_sighting") || reason.includes("first_seen") || reason.includes("first")) {
-    score += 200;
-  }
-
-  return score;
+  const kinds = new Set(parseInterestingReasons(aircraft.interestingReason).map(({ kind }) => kind));
+  return 100
+    + (kinds.has("emergency") || isEmergencySquawk(aircraft.squawk) ? 1000 : 0)
+    + (kinds.has("military") ? 800 : 0)
+    + (kinds.has("watchlist") ? 700 : 0)
+    + (kinds.has("rare_type") ? 600 : 0)
+    + (kinds.has("very_low_altitude") ? 500 : 0)
+    + (kinds.has("circling") ? 400 : 0)
+    + (kinds.has("helicopter") ? 300 : 0)
+    + (kinds.has("first_sighting") ? 200 : 0)
+    + (kinds.has("many_times") ? 100 : 0);
 };
 
 export const compareInterestingAircraft = (a: Aircraft, b: Aircraft): number => {

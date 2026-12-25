@@ -57,6 +57,38 @@ describe("useInterestingAutoNav", () => {
       expect(heliScore).toBeGreaterThan(0);
     });
 
+    const scoreFor = (interestingReason: string | null, squawk: string | null = null) =>
+      getInterestingScore({ ...routineAircraft, interesting: true, interestingReason, squawk });
+
+    it("does not score unrelated substrings or watchlist note text", () => {
+      expect(scoreFor("civil_milestone, watchlisted, follow_up, rare, 7700")).toBe(scoreFor(null));
+      expect(scoreFor("watchlist:military 7700")).toBe(scoreFor("watchlist"));
+    });
+
+    it("scores trimmed tokens once per category and keeps legacy first sighting", () => {
+      const base = scoreFor(null);
+      expect(scoreFor(" rare_type_UH1, military , rare_type_HDJT, ")).toBe(
+        scoreFor("rare_type_UH1") + scoreFor("military") - base
+      );
+      expect(scoreFor("first_time")).toBe(scoreFor("first_sighting"));
+      expect(scoreFor("many_times")).toBeGreaterThan(base);
+      expect(scoreFor("many_times")).toBeLessThan(scoreFor("first_sighting"));
+    });
+
+    it("ranks the tracker reasons in the existing priority order", () => {
+      const scores = [
+        "emergency_general", "military", "watchlist:Local", "rare_type_HDJT",
+        "very_low_altitude", "circling", "helicopter", "first_sighting", "many_times"
+      ].map((reason) => scoreFor(reason));
+      expect(scores).toEqual([...new Set(scores)].sort((a, b) => b - a));
+    });
+
+    it.each(["7500", "7600", "7700"])("keeps the squawk %s emergency fallback", (squawk) => {
+      const emergency = scoreFor(`emergency_squawk_${squawk}`);
+      expect(scoreFor(null, squawk)).toBe(emergency);
+      expect(scoreFor(`emergency_squawk_${squawk},emergency_general`, squawk)).toBe(emergency);
+    });
+
     it("breaks ties by distance", () => {
       const closeHeli: Aircraft = { ...heliAircraft, hex: "A00010", distance: 0.3 };
       const farHeli: Aircraft = { ...heliAircraft, hex: "A00011", distance: 0.9 };

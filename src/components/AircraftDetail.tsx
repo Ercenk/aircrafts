@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchAircraftInfo, type AircraftInfo } from "../api";
 import { estimateAircraftPrice, formatEstimatedAircraftPrice } from "../aircraftPrice";
 import type { Aircraft } from "../domain";
+import { formatInterestingReasons } from "../interestingReasons";
 
 interface AircraftDetailProps {
   aircraft: Aircraft;
@@ -13,24 +14,6 @@ interface AircraftDetailProps {
 const show = (value: string | number | null, unit = ""): string => {
   if (value === null || value === "") return "Unknown";
   return `${typeof value === "number" ? Math.round(value).toLocaleString() : value}${unit}`;
-};
-
-const formatInterestingReason = (reason: string | null): string => {
-  if (!reason) return "Flagged by tracker";
-  return reason
-    .split(",")
-    .map((part) => {
-      if (part.startsWith("rare_type_")) return `Rare type: ${part.replace("rare_type_", "")}`;
-      if (part === "first_sighting") return "First sighting";
-      if (part === "helicopter") return "Helicopter";
-      if (part === "military") return "Military";
-      if (part === "emergency_squawk") return "Emergency squawk";
-      if (part === "low_altitude") return "Low altitude";
-      if (part === "circling") return "Circling";
-      if (part === "watchlist") return "Watchlist match";
-      return part.replaceAll("_", " ");
-    })
-    .join(" · ");
 };
 
 const mergeInfo = (aircraft: Aircraft, info: AircraftInfo | null): Aircraft => {
@@ -147,7 +130,7 @@ export function AircraftDetail({ aircraft, initialInfo = null, timesSeen = null,
           {enrichedAircraft.interesting && (
             <div className="detail-interesting-reason">
               <dt>Why interesting?</dt>
-              <dd>{formatInterestingReason(enrichedAircraft.interestingReason)}</dd>
+              <dd>{formatInterestingReasons(enrichedAircraft.interestingReason, " · ", "Flagged by tracker")}</dd>
             </div>
           )}
           <div><dt>Manufacturer</dt><dd>{show(enrichedAircraft.manufacturer)}</dd></div>

@@ -58,6 +58,11 @@ Expected endpoints:
 
 Every current aircraft must have a `hex` identity (aliases `icao`, `icao24`, and `hex_code` are accepted). Optional callsign, position, altitude, speed, distance, squawk, registration, manufacturer, type, owner, and photo fields normalize to `null` when absent. Invalid top-level structures and missing required identities are surfaced as connection errors rather than misrepresented as an empty sky.
 
+`interesting_reason` is a comma-separated list of tracker reasons. The dashboard
+matches whole tokens and recognizes the `emergency_`, `rare_type_`, and
+`watchlist:` prefixes. Legacy `first_time` is treated as `first_sighting`.
+Unknown reasons remain visible but do not affect ranking.
+
 Detail enrichment is fetched from FastAPI `GET /aircraft/{hex}/info`. Missing
 fields are filled independently rather than treating a partial record as
 complete. The metadata cascade is:
@@ -106,4 +111,7 @@ npm run build
 
 ## Pi kiosk
 
-See [docs/KIOSK.md](./docs/KIOSK.md) after the deployment files are installed.
+On an installed Pi kiosk, run `deployment/scripts/update.sh` from the clean
+GitHub checkout as its owner. It fast-forwards, installs locked dependencies,
+builds, restarts the kiosk, and verifies the local server. See
+[docs/KIOSK.md](./docs/KIOSK.md) for first install, prerequisites, and rollback.

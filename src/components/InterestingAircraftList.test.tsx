@@ -36,6 +36,36 @@ describe("InterestingAircraftList", () => {
     vi.useRealTimers();
   });
 
+  it("shows readable reason labels without changing the watchlist note", () => {
+    render(
+      <InterestingAircraftList
+        aircraft={[{ ...buildAircraft(1), reason: "emergency_squawk_7700, watchlist:Dad's plane, rare_type_HDJT" }]}
+        emptyMessage="No interesting aircraft"
+        error={null}
+        infoByHex={new Map()}
+        loading={false}
+        onSelect={() => undefined}
+      />
+    );
+
+    expect(screen.getByText("Emergency squawk 7700, Watchlist: Dad's plane, Rare type HDJT")).toBeInTheDocument();
+  });
+
+  it("decodes escaped watchlist notes after splitting reason tokens", () => {
+    render(
+      <InterestingAircraftList
+        aircraft={[{ ...buildAircraft(1), reason: "watchlist:Note%2C 100%25 %252C,military" }]}
+        emptyMessage="No interesting aircraft"
+        error={null}
+        infoByHex={new Map()}
+        loading={false}
+        onSelect={() => undefined}
+      />
+    );
+
+    expect(screen.getByText("Watchlist: Note, 100% %2C, Military")).toBeInTheDocument();
+  });
+
   it("scrolls by dragging the list and suppresses the click caused by the drag", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-30T06:00:00Z"));
@@ -52,7 +82,7 @@ describe("InterestingAircraftList", () => {
     );
 
     const list = screen.getByLabelText("Interesting aircraft");
-    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/ })[0];
+    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/i })[0];
     list.scrollTop = 120;
 
     dispatchPointerEvent(list, "pointerdown", 100, "mouse");
@@ -84,7 +114,7 @@ describe("InterestingAircraftList", () => {
     );
 
     const list = screen.getByLabelText("Interesting aircraft");
-    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/ })[0];
+    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/i })[0];
 
     dispatchTouchEvent(list, "touchstart", 100);
     dispatchTouchEvent(list, "touchmove", 40);
@@ -114,7 +144,7 @@ describe("InterestingAircraftList", () => {
     );
 
     const list = screen.getByLabelText("Interesting aircraft");
-    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/ })[0];
+    const firstRow = screen.getAllByRole("button", { name: /rare type HDJT/i })[0];
 
     dispatchTouchEvent(list, "touchstart", 100);
     list.scrollTop = 40;

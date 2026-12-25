@@ -1,4 +1,5 @@
 import type { Aircraft, HomePosition, InterestingAircraft } from "./domain";
+import { isEmergencySquawk } from "./interestingReasons";
 
 export class ApiError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -190,9 +191,6 @@ const extractArray = (payload: unknown, label: string): unknown[] => {
   }
   throw new ApiError(`${label} response does not contain an aircraft array`);
 };
-
-const isEmergencySquawk = (squawk: string | null): boolean =>
-  squawk === "7700" || squawk === "7600" || squawk === "7500";
 
 const normalizeHex = (record: UnknownRecord): string | null =>
   nullableString(firstValue(record, ["hex", "icao", "icao24", "hex_code"]))?.toUpperCase() ?? null;

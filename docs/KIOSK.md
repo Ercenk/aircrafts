@@ -74,16 +74,34 @@ exits, the wrapper waits two seconds and launches it again.
 
 ## Update and rollback
 
-Copy a new, complete `dist/` to the Pi, then:
+For an already installed kiosk with a local GitHub checkout and Node.js 20.19+
+or 22.12+, run this from the checkout as its owner (not with `sudo`):
+
+```sh
+deployment/scripts/update.sh
+```
+
+For an older checkout, first run `git pull --ff-only` once to get the new
+script. The branch must have a GitHub upstream and the checkout must have no
+tracked or untracked changes. The updater refuses local-only or diverged
+commits. It fast-forwards, runs `npm ci` and `npm run build` as the checkout
+owner, and uses `sudo` only to publish to `/opt/aircrafts` and restart and
+verify the installed service. An active kiosk Chromium is restarted via the
+desktop wrapper. If no kiosk browser is running, the update verifies the
+server and warns that a graphical login is needed to start the browser.
+
+To deploy a prebuilt bundle instead, copy a complete `dist/` to the Pi and
+run:
 
 ```sh
 sudo deployment/scripts/update.sh --dist /home/pi/releases/new-dist
-sudoedit /etc/aircrafts/kiosk.env       # only when the API address changes
+deployment/scripts/verify.sh
 ```
 
-Updates are copied to a timestamped directory and switched with an atomic
-`current` symlink. The server is restarted when possible. To return to the
-most recent other release:
+Both modes use a timestamped release directory and an atomic `current`
+symlink. If the source updater reports a restart or verification failure,
+it leaves the previous release available for manual rollback. To return to
+the most recent other release:
 
 ```sh
 sudo deployment/scripts/rollback.sh

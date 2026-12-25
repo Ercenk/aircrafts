@@ -1,4 +1,5 @@
 import type { InterestingAircraft } from "../domain";
+import { formatInterestingReasons } from "../interestingReasons";
 import type { AircraftInfoMap } from "../useAircraftInfoLookup";
 import { useDragScroll } from "../useDragScroll";
 
@@ -20,9 +21,6 @@ const formatSeen = (timestamp: number | null): string => {
     minute: "2-digit"
   });
 };
-
-const formatReason = (reason: string | null): string =>
-  reason ? reason.replaceAll("_", " ").replaceAll(",", ", ") : "Interesting";
 
 export function InterestingAircraftList({
   aircraft,
@@ -65,7 +63,7 @@ export function InterestingAircraftList({
           </span>
           <span className="aircraft-row__metric">
             <small>Reason</small>
-            {formatReason(item.reason)}
+            {formatInterestingReasons(item.reason, ", ", "Interesting")}
           </span>
           <span className="aircraft-row__metric aircraft-row__metric--owner">
             <small>Times seen</small>
