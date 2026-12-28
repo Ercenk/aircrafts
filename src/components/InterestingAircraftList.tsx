@@ -1,7 +1,8 @@
+import { formatCategories, formatCategory, visitCount } from "../categories";
 import type { InterestingAircraft } from "../domain";
-import { formatInterestingReasons, getTopInterestingReason } from "../interestingReasons";
 import type { AircraftInfoMap } from "../useAircraftInfoLookup";
 import { useDragScroll } from "../useDragScroll";
+import { CategoryPill } from "./CategoryPill";
 
 interface InterestingAircraftListProps {
   aircraft: InterestingAircraft[];
@@ -22,9 +23,12 @@ const formatSeen = (timestamp: number | null): string => {
   });
 };
 
-const topReason = (reason: string | null) => {
-  const top = getTopInterestingReason(reason);
-  return top && <span className={`interesting-badge interesting-badge--${top.kind}`}>{top.label}</span>;
+/** The pill names the primary category; the column adds its details and the remaining categories. */
+const formatReason = ({ categories }: InterestingAircraft): string => {
+  const [primary, ...rest] = categories;
+  if (!primary) return "—";
+  const parts = [...(primary.details.length > 0 ? [formatCategory(primary)] : []), formatCategories(rest, ", ")];
+  return parts.filter(Boolean).join(", ") || "—";
 };
 
 export function InterestingAircraftList({
@@ -64,15 +68,15 @@ export function InterestingAircraftList({
             {infoByHex.get(item.hex)?.registration && infoByHex.get(item.hex)?.registration !== item.lastFlight && (
               <small>{infoByHex.get(item.hex)?.registration}</small>
             )}
-            {topReason(item.reason)}
+            <CategoryPill categories={item.categories} primaryCategory={item.primaryCategory} />
           </span>
           <span className="aircraft-row__metric">
             <small>Reason</small>
-            {formatInterestingReasons(item.reason, ", ", "Interesting")}
+            {formatReason(item)}
           </span>
           <span className="aircraft-row__metric aircraft-row__metric--owner">
-            <small>Times seen</small>
-            {item.timesSeen === null ? "Unknown" : item.timesSeen.toLocaleString()}
+            <small>{visitCount(item.visits30d, item.legacyVisits).label}</small>
+            {visitCount(item.visits30d, item.legacyVisits).value?.toLocaleString() ?? "Unknown"}
           </span>
           <span className="aircraft-row__metric">
             <small>Last seen</small>

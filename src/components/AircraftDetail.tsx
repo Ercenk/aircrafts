@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchAircraftInfo, type AircraftInfo } from "../api";
 import { estimateAircraftPrice, formatEstimatedAircraftPrice } from "../aircraftPrice";
+import { formatCategories, type VisitCount } from "../categories";
 import type { Aircraft } from "../domain";
-import { formatInterestingReasons } from "../interestingReasons";
+import { CategoryPill } from "./CategoryPill";
 
 interface AircraftDetailProps {
   aircraft: Aircraft;
   initialInfo?: AircraftInfo | null;
-  timesSeen?: number | null;
+  visits?: VisitCount | null;
   onBack: () => void;
 }
 
@@ -39,7 +40,7 @@ const mergeInfo = (aircraft: Aircraft, info: AircraftInfo | null): Aircraft => {
   };
 };
 
-export function AircraftDetail({ aircraft, initialInfo = null, timesSeen = null, onBack }: AircraftDetailProps) {
+export function AircraftDetail({ aircraft, initialInfo = null, visits = null, onBack }: AircraftDetailProps) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [info, setInfo] = useState<AircraftInfo | null>(initialInfo);
   const [infoStatus, setInfoStatus] = useState<"loading" | "loaded" | "missing" | "error">("loading");
@@ -101,7 +102,7 @@ export function AircraftDetail({ aircraft, initialInfo = null, timesSeen = null,
           <h1>{enrichedAircraft.callsign ?? enrichedAircraft.hex}</h1>
           <span>{enrichedAircraft.registration ?? enrichedAircraft.hex}</span>
         </div>
-        {enrichedAircraft.interesting && <span className="interesting-badge">Interesting</span>}
+        <CategoryPill categories={enrichedAircraft.categories} primaryCategory={enrichedAircraft.primaryCategory} />
       </header>
 
       <div className="detail-content">
@@ -127,10 +128,10 @@ export function AircraftDetail({ aircraft, initialInfo = null, timesSeen = null,
         </div>
 
         <dl className="detail-grid">
-          {enrichedAircraft.interesting && (
-            <div className="detail-interesting-reason">
-              <dt>Why interesting?</dt>
-              <dd>{formatInterestingReasons(enrichedAircraft.interestingReason, " · ", "Flagged by tracker")}</dd>
+          {enrichedAircraft.categories.length > 0 && (
+            <div className="detail-categories">
+              <dt>Categories</dt>
+              <dd>{formatCategories(enrichedAircraft.categories, " · ")}</dd>
             </div>
           )}
           <div><dt>Manufacturer</dt><dd>{show(enrichedAircraft.manufacturer)}</dd></div>
@@ -143,7 +144,7 @@ export function AircraftDetail({ aircraft, initialInfo = null, timesSeen = null,
               )}
             </dd>
           </div>
-          <div><dt>Times seen</dt><dd>{show(timesSeen)}</dd></div>
+          <div><dt>{visits?.label ?? "Visits (30 days)"}</dt><dd>{show(visits?.value ?? null)}</dd></div>
           <div><dt>Owner</dt><dd>{show(enrichedAircraft.owner)}</dd></div>
           <div><dt>Origin</dt><dd>{show(enrichedAircraft.origin)}</dd></div>
           <div><dt>Destination</dt><dd>{show(enrichedAircraft.destination)}</dd></div>

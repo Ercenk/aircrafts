@@ -2,15 +2,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { InterestingAircraftList } from "./InterestingAircraftList";
 import type { InterestingAircraft } from "../domain";
-import { getTopInterestingReason } from "../interestingReasons";
+import { CATEGORY_IDS, CATEGORY_LABELS } from "../categories";
+import { categorized } from "../test/fixtures";
 
 const buildAircraft = (index: number): InterestingAircraft => ({
   hex: `A${index.toString().padStart(5, "0")}`,
   lastFlight: `N${index}`,
   firstSeen: 1788025296,
   lastSeen: 1788025313,
-  timesSeen: index,
-  reason: "rare_type_HDJT",
+  ...categorized("rare_type_HDJT"),
+  visits30d: index,
+  legacyVisits: null,
   origin: "SNA",
   destination: "SFO"
 });
@@ -37,10 +39,10 @@ describe("InterestingAircraftList", () => {
     vi.useRealTimers();
   });
 
-  it("shows readable reason labels without changing the watchlist note", () => {
+  const renderList = (aircraft: InterestingAircraft[]) =>
     render(
       <InterestingAircraftList
-        aircraft={[{ ...buildAircraft(1), reason: "emergency_squawk_7700, watchlist:Dad's plane, rare_type_HDJT" }]}
+        aircraft={aircraft}
         emptyMessage="No interesting aircraft"
         error={null}
         infoByHex={new Map()}
@@ -49,64 +51,49 @@ describe("InterestingAircraftList", () => {
       />
     );
 
-    expect(screen.getByText("Emergency squawk 7700, Watchlist: Dad's plane, Rare type HDJT")).toBeInTheDocument();
-  });
-
-  it("shows the highest-priority reason as a severity pill", () => {
-    const reasons = [
-      "first_sighting,emergency_squawk_7700,military",
-      "helicopter,military",
-      "first_time,watchlist:Dad's plane",
-      "first_sighting",
-      "circling",
-      "unknown_reason"
-    ];
-    render(
-      <InterestingAircraftList
-        aircraft={reasons.map((reason, index) => ({ ...buildAircraft(index), reason }))}
-        emptyMessage="No interesting aircraft"
-        error={null}
-        infoByHex={new Map()}
-        loading={false}
-        onSelect={() => undefined}
-      />
-    );
+  it("shows a pill for every primary category and none for uncategorized aircraft", () => {
+    renderList([
+      ...CATEGORY_IDS.map((id, index) => ({
+        ...buildAircraft(index),
+        categories: [{ id, label: CATEGORY_LABELS[id], details: [] }],
+        primaryCategory: id
+      })),
+      { ...buildAircraft(99), ...categorized(null) }
+    ]);
 
     const rows = screen.getAllByRole("button");
-    const pill = (index: number) => rows[index].querySelector(".interesting-badge");
-    expect(pill(0)).toHaveTextContent("Emergency");
-    expect(pill(0)).toHaveClass("interesting-badge--emergency");
-    expect(pill(1)).toHaveTextContent("Military");
-    expect(pill(1)).toHaveClass("interesting-badge--military");
-    expect(pill(2)).toHaveClass("interesting-badge--watchlist");
-    expect(pill(3)).toHaveTextContent("New");
-    expect(pill(3)).toHaveClass("interesting-badge--first_sighting");
-    expect(pill(4)).toHaveClass("interesting-badge--circling");
-    expect(pill(5)).toBeNull();
+    CATEGORY_IDS.forEach((id, index) => {
+      const pill = rows[index].querySelector(".category-pill");
+      expect(pill).toHaveTextContent(CATEGORY_LABELS[id]);
+      expect(pill).toHaveClass(`category-pill--${id}`);
+    });
+    expect(rows[CATEGORY_IDS.length].querySelector(".category-pill")).toBeNull();
     expect(screen.queryByText("Interesting")).not.toBeInTheDocument();
-    expect(screen.getByText("First sighting, Emergency squawk 7700, Military")).toBeInTheDocument();
   });
 
-  it("treats an emergency squawk without a reason token as emergency", () => {
-    expect(getTopInterestingReason("first_sighting", "7600")?.kind).toBe("emergency");
-    expect(getTopInterestingReason("first_sighting", "1200")?.kind).toBe("first_sighting");
+  it("lists the remaining categories in the reason column, keeping primary details", () => {
+    renderList([
+      { ...buildAircraft(1), ...categorized("emergency_squawk_7700, watchlist:Note%2C 100%25 %252C, rare_type_HDJT") },
+      { ...buildAircraft(2), ...categorized("military,helicopter,first_sighting") },
+      { ...buildAircraft(3), ...categorized("helicopter") }
+    ]);
+
+    expect(screen.getByText("Emergency (squawk 7700), Watchlist: Note, 100% %2C, Rare type HDJT")).toBeInTheDocument();
+    expect(screen.getByText("Helicopter, New")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
   });
 
-  it("decodes escaped watchlist notes after splitting reason tokens", () => {
-    render(
-      <InterestingAircraftList
-        aircraft={[{ ...buildAircraft(1), reason: "watchlist:Note%2C 100%25 %252C,military" }]}
-        emptyMessage="No interesting aircraft"
-        error={null}
-        infoByHex={new Map()}
-        loading={false}
-        onSelect={() => undefined}
-      />
-    );
+  it("labels 30-day visits on the new tracker and lifetime visits on the old one", () => {
+    renderList([
+      { ...buildAircraft(1), visits30d: 12, legacyVisits: 300 },
+      { ...buildAircraft(2), visits30d: null, legacyVisits: 45 }
+    ]);
 
-    expect(screen.getByText("Watchlist: Note, 100% %2C, Military")).toBeInTheDocument();
+    expect(screen.getByText("Visits (30 days)").parentElement).toHaveTextContent("12");
+    expect(screen.getByText("Visits").parentElement).toHaveTextContent("45");
+    expect(screen.queryByText("Times seen")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Last seen")).toHaveLength(2);
   });
-
   it("scrolls by dragging the list and suppresses the click caused by the drag", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-30T06:00:00Z"));
@@ -215,22 +202,5 @@ describe("InterestingAircraftList", () => {
     fireEvent.click(row);
 
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ hex: "A00001" }));
-  });
-
-  it("shows the sighting count and last-seen time in the list row", () => {
-    render(
-      <InterestingAircraftList
-        aircraft={[buildAircraft(1)]}
-        emptyMessage="No interesting aircraft"
-        error={null}
-        infoByHex={new Map()}
-        loading={false}
-        onSelect={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText("Times seen")).toBeInTheDocument();
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("Last seen")).toBeInTheDocument();
   });
 });

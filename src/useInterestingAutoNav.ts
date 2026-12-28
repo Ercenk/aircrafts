@@ -1,27 +1,18 @@
 import { useEffect, useRef } from "react";
+import { categoryRank, DEFAULT_CATEGORY_ORDER, type CategoryId } from "./categories";
 import type { Aircraft } from "./domain";
-import { isEmergencySquawk, parseInterestingReasons } from "./interestingReasons";
 
-export const getInterestingScore = (aircraft: Aircraft): number => {
-  if (!aircraft.interesting) return 0;
-  const kinds = new Set(parseInterestingReasons(aircraft.interestingReason).map(({ kind }) => kind));
-  return 100
-    + (kinds.has("emergency") || isEmergencySquawk(aircraft.squawk) ? 1000 : 0)
-    + (kinds.has("military") ? 800 : 0)
-    + (kinds.has("watchlist") ? 700 : 0)
-    + (kinds.has("rare_type") ? 600 : 0)
-    + (kinds.has("very_low_altitude") ? 500 : 0)
-    + (kinds.has("circling") ? 400 : 0)
-    + (kinds.has("helicopter") ? 300 : 0)
-    + (kinds.has("first_sighting") ? 200 : 0)
-    + (kinds.has("many_times") ? 100 : 0);
-};
+export const isCategorized = (aircraft: Aircraft): boolean => aircraft.categories.length > 0;
 
-export const compareInterestingAircraft = (a: Aircraft, b: Aircraft): number => {
-  const scoreA = getInterestingScore(a);
-  const scoreB = getInterestingScore(b);
-  if (scoreA !== scoreB) {
-    return scoreB - scoreA;
+export const compareInterestingAircraft = (
+  a: Aircraft,
+  b: Aircraft,
+  order: readonly CategoryId[] = DEFAULT_CATEGORY_ORDER
+): number => {
+  const rankA = categoryRank(a.primaryCategory, order);
+  const rankB = categoryRank(b.primaryCategory, order);
+  if (rankA !== rankB) {
+    return rankA - rankB;
   }
 
   if (a.distance !== null && b.distance !== null) {
@@ -43,6 +34,7 @@ export interface UseInterestingAutoNavParams {
   onSelectAircraft: (aircraft: Aircraft) => void;
   onCloseDetail: () => void;
   userDismissedHexes?: Set<string>;
+  categoryOrder?: readonly CategoryId[];
 }
 
 export function useInterestingAutoNav({
@@ -50,14 +42,16 @@ export function useInterestingAutoNav({
   selectedHex,
   onSelectAircraft,
   onCloseDetail,
-  userDismissedHexes
+  userDismissedHexes,
+  categoryOrder = DEFAULT_CATEGORY_ORDER
 }: UseInterestingAutoNavParams): void {
   const seenHexesRef = useRef<Set<string>>(new Set());
   const autoSelectedHexRef = useRef<string | null>(null);
 
   // Handle interesting aircraft presence & auto display
   useEffect(() => {
-    const liveInteresting = aircraft.filter((item) => item.interesting).sort(compareInterestingAircraft);
+    const compare = (a: Aircraft, b: Aircraft) => compareInterestingAircraft(a, b, categoryOrder);
+    const liveInteresting = aircraft.filter(isCategorized).sort(compare);
 
     // Clean up seen hexes and dismissed hexes that are no longer in the sky
     const currentLiveHexSet = new Set(aircraft.map((item) => item.hex));
@@ -89,7 +83,7 @@ export function useInterestingAutoNav({
 
       const newestCandidate = newInteresting
         .filter((item) => !userDismissedHexes?.has(item.hex))
-        .sort(compareInterestingAircraft)[0] ?? null;
+        .sort(compare)[0] ?? null;
 
       if (selectedHex === null) {
         const candidate = newestCandidate ?? bestCandidate;
@@ -105,7 +99,7 @@ export function useInterestingAutoNav({
           if (newestCandidate && newestCandidate.hex !== selectedHex) {
             autoSelectedHexRef.current = newestCandidate.hex;
             onSelectAircraft(newestCandidate);
-          } else if (compareInterestingAircraft(bestCandidate, currentSelectedAircraft) < 0) {
+          } else if (compare(bestCandidate, currentSelectedAircraft) < 0) {
             autoSelectedHexRef.current = bestCandidate.hex;
             onSelectAircraft(bestCandidate);
           }
@@ -127,5 +121,5 @@ export function useInterestingAutoNav({
         onCloseDetail();
       }
     }
-  }, [aircraft, onCloseDetail, onSelectAircraft, selectedHex, userDismissedHexes]);
+  }, [aircraft, categoryOrder, onCloseDetail, onSelectAircraft, selectedHex, userDismissedHexes]);
 }

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { fetchAircraftInfo } from "../api";
 import { AircraftDetail } from "./AircraftDetail";
-import { routineAircraft } from "../test/fixtures";
+import { categorized, routineAircraft } from "../test/fixtures";
 
 vi.mock("../api", () => ({ fetchAircraftInfo: vi.fn() }));
 
@@ -23,30 +23,34 @@ describe("AircraftDetail", () => {
     expect(screen.getByText("2,100 ft")).toBeInTheDocument();
     expect(screen.getByText("125 kt")).toBeInTheDocument();
     expect(screen.getByRole("img")).toHaveAttribute("src", routineAircraft.photoUrl);
-    expect(screen.queryByText("Why interesting?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
+    expect(document.querySelector(".category-pill")).toBeNull();
     expect(screen.queryByText("Aircraft info")).not.toBeInTheDocument();
     await waitFor(() => expect(mockedFetchAircraftInfo).toHaveBeenCalled());
   });
 
-  it("explains why an aircraft is interesting", async () => {
+  it("shows the primary category pill, every category and the 30-day visits", async () => {
     render(
       <AircraftDetail
         aircraft={{
           ...routineAircraft,
-          interesting: true,
-          interestingReason: " first_time, rare_type_HDJT, watchlist:Dad's plane, emergency_general, very_low_altitude, many_times "
+          ...categorized(" first_time, rare_type_HDJT, watchlist:Dad's plane, emergency_general, very_low_altitude ")
         }}
+        visits={{ label: "Visits (30 days)", value: 7 }}
         onBack={() => undefined}
       />
     );
 
-    expect(screen.getByText("Why interesting?")).toBeInTheDocument();
+    expect(document.querySelector(".category-pill")).toHaveTextContent("Emergency");
+    expect(document.querySelector(".category-pill")).toHaveClass("category-pill--emergency");
+    expect(screen.queryByText("Interesting")).not.toBeInTheDocument();
+    expect(screen.getByText("Categories")).toBeInTheDocument();
     expect(screen.getByText(
-      "First sighting · Rare type HDJT · Watchlist: Dad's plane · Emergency general · Very low altitude · Many times"
+      "Emergency (general) · Watchlist: Dad's plane · Rare type HDJT · Unusual behaviour (very low altitude) · New"
     )).toBeInTheDocument();
+    expect(screen.getByText("Visits (30 days)").nextElementSibling).toHaveTextContent("7");
     await waitFor(() => expect(mockedFetchAircraftInfo).toHaveBeenCalled());
   });
-
   it("loads and renders backend aircraft info when detail opens", async () => {
     mockedFetchAircraftInfo.mockResolvedValue({
       registration: "N181SD",

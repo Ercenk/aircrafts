@@ -1,5 +1,12 @@
 import type { Aircraft, HomePosition, InterestingAircraft } from "./domain";
-import { isEmergencySquawk } from "./interestingReasons";
+import {
+  DEFAULT_CATEGORY_ORDER,
+  isCategoryId,
+  resolveCategories,
+  withEmergencySquawk,
+  type Category,
+  type CategoryId
+} from "./categories";
 
 export class ApiError extends Error {
   constructor(message: string, options?: ErrorOptions) {
@@ -201,14 +208,11 @@ export const normalizeAircraft = (value: unknown): Aircraft => {
   if (!hex) throw new ApiError("Aircraft entry is missing a hex identifier");
 
   const squawk = nullableString(firstValue(value, ["squawk"]));
-  const explicitInteresting =
-    firstValue(value, ["interesting", "is_interesting"]) === true ||
-    firstValue(value, ["interesting", "is_interesting"]) === "true" ||
-    firstValue(value, ["interesting", "is_interesting"]) === 1;
-  const reason = nullableString(firstValue(value, ["interesting_reason", "reason"]));
-  const isEmergency = isEmergencySquawk(squawk);
-  const isInteresting = explicitInteresting || Boolean(reason) || isEmergency;
-  const interestingReason = reason ?? (isEmergency ? "emergency_squawk" : null);
+  const { categories, primaryCategory } = resolveCategories(
+    value.categories,
+    nullableString(firstValue(value, ["interesting_reason", "reason"])),
+    squawk
+  );
 
   return {
     hex,
@@ -230,8 +234,9 @@ export const normalizeAircraft = (value: unknown): Aircraft => {
     photoUrl: nullablePhotoUrl(firstValue(value, ["photo_url", "photoUrl", "photo"])),
     photoKind: nullablePhotoUrl(firstValue(value, ["photo_url", "photoUrl", "photo"])) ? "exact" : null,
     photoTitle: null,
-    interesting: isInteresting,
-    interestingReason
+    categories,
+    primaryCategory,
+    visits30d: nullableNumber(value.visits_30d)
   };
 };
 
@@ -260,10 +265,15 @@ export const normalizeInterestingHexes = (payload: unknown): Set<string> => {
   return hexes;
 };
 
-const normalizeInterestingReasons = (payload: unknown): Map<string, string | null> => {
-  const values = normalizeInterestingAircraft(payload);
-  return new Map(values.map((item) => [item.hex, item.reason]));
-};
+interface InterestingCategoryFacts {
+  categories: Category[];
+  visits30d: number | null;
+}
+
+const normalizeInterestingCategories = (payload: unknown): Map<string, InterestingCategoryFacts> =>
+  new Map(
+    normalizeInterestingAircraft(payload).map((item) => [item.hex, { categories: item.categories, visits30d: item.visits30d }])
+  );
 
 export const normalizeInterestingAircraft = (payload: unknown): InterestingAircraft[] =>
   extractArray(payload, "Interesting aircraft")
@@ -274,8 +284,10 @@ export const normalizeInterestingAircraft = (payload: unknown): InterestingAircr
           lastFlight: null,
           firstSeen: null,
           lastSeen: null,
-          timesSeen: null,
-          reason: null,
+          categories: [],
+          primaryCategory: null,
+          visits30d: null,
+          legacyVisits: null,
           origin: null,
           destination: null
         };
@@ -288,22 +300,31 @@ export const normalizeInterestingAircraft = (payload: unknown): InterestingAircr
         lastFlight: nullableString(firstValue(value, ["last_flight", "flight", "callsign"])),
         firstSeen: nullableNumber(firstValue(value, ["first_seen", "firstSeen"])),
         lastSeen: nullableNumber(firstValue(value, ["last_seen", "lastSeen", "seen_at"])),
-        timesSeen: nullableNumber(firstValue(value, ["times_seen", "timesSeen"])),
-        reason: nullableString(firstValue(value, ["interesting_reason", "reason"])),
+        ...resolveCategories(value.categories, nullableString(firstValue(value, ["interesting_reason", "reason"]))),
+        visits30d: nullableNumber(value.visits_30d),
+        legacyVisits: nullableNumber(firstValue(value, ["visit_count", "times_seen", "timesSeen"])),
         origin: routeEndpoint(value, routeOriginKeys, 0),
         destination: routeEndpoint(value, routeDestinationKeys, 1)
       };
     })
     .sort((left, right) => (right.lastSeen ?? 0) - (left.lastSeen ?? 0));
 
-export const mergeInteresting = (aircraft: Aircraft[], interestingHexes: Set<string> | Map<string, string | null>): Aircraft[] =>
+/** Fills categories the live payload lacks (old tracker) from the interesting list, keeping the live squawk fallback. */
+export const mergeInteresting = (aircraft: Aircraft[], interesting: Map<string, InterestingCategoryFacts>): Aircraft[] =>
   aircraft.map((item) => {
-    const isInterestingInCollection = interestingHexes.has(item.hex);
-    const reasonFromMap = interestingHexes instanceof Map ? interestingHexes.get(item.hex) ?? null : null;
+    const facts = interesting.get(item.hex);
+    if (!facts) return item;
+    const onlySquawkFallback =
+      item.categories.length === 1 &&
+      item.categories[0].id === "emergency" &&
+      item.categories[0].details.join() === `squawk_${item.squawk}`;
+    const categories =
+      item.categories.length > 0 && !onlySquawkFallback ? item.categories : withEmergencySquawk(facts.categories, item.squawk);
     return {
       ...item,
-      interesting: item.interesting || isInterestingInCollection,
-      interestingReason: item.interestingReason ?? reasonFromMap
+      categories,
+      primaryCategory: categories[0]?.id ?? null,
+      visits30d: item.visits30d ?? facts.visits30d
     };
   });
 
@@ -643,8 +664,33 @@ export const fetchAircraft = async (signal?: AbortSignal): Promise<Aircraft[]> =
   ]);
   return mergeInteresting(
     normalizeCurrentAircraft(currentPayload),
-    interestingPayload ? normalizeInterestingReasons(interestingPayload) : new Map()
+    interestingPayload ? normalizeInterestingCategories(interestingPayload) : new Map()
   );
+};
+
+export const normalizeCategoryOrder = (payload: unknown): CategoryId[] => {
+  if (!isRecord(payload) || !Array.isArray(payload.categories)) {
+    throw new ApiError("Categories response must contain a categories array");
+  }
+  const definitions = payload.categories
+    .filter(isRecord)
+    .filter((definition) => isCategoryId(definition.id))
+    .map((definition, index) => ({ id: definition.id as CategoryId, rank: nullableNumber(definition.rank) ?? index + 1 }))
+    .sort((left, right) => left.rank - right.rank);
+  const order = [...new Set(definitions.map(({ id }) => id))];
+  if (order.length === 0) throw new ApiError("Categories response has no known categories");
+  return order;
+};
+
+/** Category rank order from the tracker; the built-in order when the tracker predates GET /categories. */
+export const fetchCategoryOrder = async (signal?: AbortSignal): Promise<readonly CategoryId[]> => {
+  try {
+    return normalizeCategoryOrder(await fetchJson("/categories", signal));
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    console.warn("Using built-in category order", error);
+    return DEFAULT_CATEGORY_ORDER;
+  }
 };
 
 export const fetchHomePosition = async (signal?: AbortSignal): Promise<HomePosition> =>

@@ -1,34 +1,31 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { CATEGORY_IDS, type CategoryId } from "./categories";
 import type { Aircraft } from "./domain";
-import { routineAircraft } from "./test/fixtures";
+import { categorized, routineAircraft } from "./test/fixtures";
 import {
   compareInterestingAircraft,
-  getInterestingScore,
   useInterestingAutoNav
 } from "./useInterestingAutoNav";
 
 const heliAircraft: Aircraft = {
   ...routineAircraft,
   hex: "A00001",
-  interesting: true,
-  interestingReason: "helicopter",
+  ...categorized("helicopter"),
   distance: 0.8
 };
 
 const rareAircraft: Aircraft = {
   ...routineAircraft,
   hex: "A00002",
-  interesting: true,
-  interestingReason: "rare_type_UH1",
+  ...categorized("rare_type_UH1"),
   distance: 0.9
 };
 
 const emergencyAircraft: Aircraft = {
   ...routineAircraft,
   hex: "A00003",
-  interesting: true,
-  interestingReason: "emergency_squawk",
+  ...categorized(null, "7700"),
   squawk: "7700",
   distance: 1.2
 };
@@ -42,53 +39,44 @@ describe("useInterestingAutoNav", () => {
     vi.useRealTimers();
   });
 
-  describe("scoring and ranking", () => {
-    it("assigns 0 to non-interesting aircraft", () => {
-      expect(getInterestingScore(routineAircraft)).toBe(0);
+  describe("ranking", () => {
+    const withPrimary = (hex: string, primaryCategory: CategoryId, distance: number | null = 1): Aircraft => ({
+      ...routineAircraft,
+      hex,
+      distance,
+      categories: [{ id: primaryCategory, label: primaryCategory, details: [] }],
+      primaryCategory
     });
 
-    it("assigns higher scores to higher priority reasons", () => {
-      const emergencyScore = getInterestingScore(emergencyAircraft);
-      const rareScore = getInterestingScore(rareAircraft);
-      const heliScore = getInterestingScore(heliAircraft);
-
-      expect(emergencyScore).toBeGreaterThan(rareScore);
-      expect(rareScore).toBeGreaterThan(heliScore);
-      expect(heliScore).toBeGreaterThan(0);
+    it("orders by primary category rank using the built-in order", () => {
+      const sorted = [...CATEGORY_IDS]
+        .reverse()
+        .map((id, index) => withPrimary(`B${index}`, id))
+        .sort((a, b) => compareInterestingAircraft(a, b));
+      expect(sorted.map(({ primaryCategory }) => primaryCategory)).toEqual([...CATEGORY_IDS]);
     });
 
-    const scoreFor = (interestingReason: string | null, squawk: string | null = null) =>
-      getInterestingScore({ ...routineAircraft, interesting: true, interestingReason, squawk });
-
-    it("does not score unrelated substrings or watchlist note text", () => {
-      expect(scoreFor("civil_milestone, watchlisted, follow_up, rare, 7700")).toBe(scoreFor(null));
-      expect(scoreFor("watchlist:military 7700")).toBe(scoreFor("watchlist"));
+    it("orders by the rank loaded from /categories when available", () => {
+      const order: CategoryId[] = ["helicopter", ...CATEGORY_IDS.filter((id) => id !== "helicopter")];
+      expect(compareInterestingAircraft(heliAircraft, emergencyAircraft, order)).toBeLessThan(0);
+      expect(compareInterestingAircraft(heliAircraft, emergencyAircraft)).toBeGreaterThan(0);
     });
 
-    it("scores trimmed tokens once per category and keeps legacy first sighting", () => {
-      const base = scoreFor(null);
-      expect(scoreFor(" rare_type_UH1, military , rare_type_HDJT, ")).toBe(
-        scoreFor("rare_type_UH1") + scoreFor("military") - base
-      );
-      expect(scoreFor("first_time")).toBe(scoreFor("first_sighting"));
-      expect(scoreFor("many_times")).toBeGreaterThan(base);
-      expect(scoreFor("many_times")).toBeLessThan(scoreFor("first_sighting"));
+    it("ranks by primary category, then known and nearer distance, then hex", () => {
+      const sorted = [
+        withPrimary("C4", "military", null),
+        withPrimary("C3", "military", 2),
+        withPrimary("C2", "military", 1),
+        withPrimary("C1", "military", 1),
+        withPrimary("C0", "watchlist", 9)
+      ].sort((a, b) => compareInterestingAircraft(a, b));
+      expect(sorted.map(({ hex }) => hex)).toEqual(["C0", "C1", "C2", "C3", "C4"]);
     });
 
-    it("ranks the tracker reasons in the existing priority order", () => {
-      const scores = [
-        "emergency_general", "military", "watchlist:Local", "rare_type_HDJT",
-        "very_low_altitude", "circling", "helicopter", "first_sighting", "many_times"
-      ].map((reason) => scoreFor(reason));
-      expect(scores).toEqual([...new Set(scores)].sort((a, b) => b - a));
+    it("makes a live emergency squawk the primary category", () => {
+      expect(categorized("helicopter,new", "7600").primaryCategory).toBe("emergency");
+      expect(categorized("helicopter,new", "1200").primaryCategory).toBe("helicopter");
     });
-
-    it.each(["7500", "7600", "7700"])("keeps the squawk %s emergency fallback", (squawk) => {
-      const emergency = scoreFor(`emergency_squawk_${squawk}`);
-      expect(scoreFor(null, squawk)).toBe(emergency);
-      expect(scoreFor(`emergency_squawk_${squawk},emergency_general`, squawk)).toBe(emergency);
-    });
-
     it("breaks ties by distance", () => {
       const closeHeli: Aircraft = { ...heliAircraft, hex: "A00010", distance: 0.3 };
       const farHeli: Aircraft = { ...heliAircraft, hex: "A00011", distance: 0.9 };

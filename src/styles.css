@@ -221,8 +221,9 @@ button {
 
 .aircraft-row__identity {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
@@ -241,51 +242,73 @@ button {
   text-overflow: ellipsis;
 }
 
-.interesting-badge {
+/* span.* outranks .detail-header span; modifiers use two classes for the same reason. */
+span.category-pill {
   display: inline-flex;
+  flex-shrink: 0;
+  margin: 0;
   padding: 4px 7px;
-  border: 1px solid #ffc04e;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 999px;
-  color: #1d1200;
-  background: #ffb52e;
+  color: #fff;
+  background: #475569;
   font-size: 11px;
   font-weight: 900;
   text-transform: uppercase;
-}
-
-.interesting-row .interesting-badge {
-  flex-shrink: 0;
   white-space: nowrap;
 }
 
-.interesting-badge--emergency {
-  border-color: #ff6b6b;
-  color: #fff;
-  background: #c62828;
+.category-pill.category-pill--emergency {
+  background: #b91c1c;
 }
 
-.interesting-badge--watchlist {
-  border-color: #6ea8ff;
-  color: #fff;
+.category-pill.category-pill--watchlist {
   background: #1d4ed8;
 }
 
-.interesting-badge--rare_type,
-.interesting-badge--very_low_altitude,
-.interesting-badge--circling,
-.interesting-badge--helicopter,
-.interesting-badge--many_times {
-  border-color: #7d8a99;
-  color: #edf6ff;
-  background: #263345;
+.category-pill.category-pill--military {
+  background: #b45309;
 }
 
-.interesting-badge--first_sighting {
-  border-color: #9aa4b1;
-  color: #fff;
-  background: #555f6b;
+.category-pill.category-pill--police {
+  background: #4338ca;
 }
 
+.category-pill.category-pill--firefighting {
+  background: #c2410c;
+}
+
+.category-pill.category-pill--medical {
+  background: #be185d;
+}
+
+.category-pill.category-pill--government {
+  background: #0f766e;
+}
+
+.category-pill.category-pill--notable {
+  background: #7e22ce;
+}
+
+.category-pill.category-pill--rare_type {
+  background: #475569;
+}
+
+.category-pill.category-pill--unusual_behaviour {
+  background: #475569;
+}
+
+.category-pill.category-pill--helicopter {
+  background: #475569;
+}
+
+.category-pill.category-pill--new {
+  background: #6b7280;
+}
+
+.category-pill.category-pill--regular {
+  background: #6b7280;
+}
 .aircraft-row__metric {
   font-size: 16px;
   font-weight: 700;
@@ -438,7 +461,7 @@ button {
   white-space: nowrap;
 }
 
-.detail-interesting-reason {
+.detail-categories {
   border-color: #ffb52e !important;
   background: #241a08 !important;
 }

@@ -3,11 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import App from "./App";
 import type { Aircraft, ConnectionState, InterestingAircraft } from "./domain";
-import { home, interestingAircraft as liveInterestingAircraft, routineAircraft } from "./test/fixtures";
+import { categorized, home, interestingAircraft as liveInterestingAircraft, routineAircraft } from "./test/fixtures";
 import { useInterestingAircraft } from "./useInterestingAircraft";
 import { useLiveAircraft } from "./useLiveAircraft";
 
-vi.mock("./api", () => ({ fetchAircraftInfo: vi.fn().mockResolvedValue(null) }));
+vi.mock("./api", () => ({
+  fetchAircraftInfo: vi.fn().mockResolvedValue(null),
+  fetchCategoryOrder: vi.fn().mockReturnValue(new Promise(() => undefined))
+}));
 vi.mock("./useLiveAircraft", () => ({ useLiveAircraft: vi.fn() }));
 vi.mock("./useInterestingAircraft", () => ({ useInterestingAircraft: vi.fn() }));
 
@@ -19,8 +22,9 @@ const olderSighting: InterestingAircraft = {
   lastFlight: "N181SD",
   firstSeen: 1788018378,
   lastSeen: 1788022913,
-  timesSeen: 32,
-  reason: "helicopter",
+  ...categorized("helicopter"),
+  visits30d: 32,
+  legacyVisits: 320,
   origin: "SNA",
   destination: "LAX"
 };
@@ -30,8 +34,9 @@ const newerSighting: InterestingAircraft = {
   lastFlight: "N577CS",
   firstSeen: 1788025296,
   lastSeen: 1788025313,
-  timesSeen: 4,
-  reason: "first_sighting,rare_type_HDJT",
+  ...categorized("first_sighting,rare_type_HDJT"),
+  visits30d: 4,
+  legacyVisits: 40,
   origin: "SNA",
   destination: "SFO"
 };
@@ -68,7 +73,7 @@ describe("dashboard", () => {
     expect(screen.queryByRole("button", { name: "List" })).not.toBeInTheDocument();
   });
 
-  it("renders the 30-day feed in descending last-seen order with sighting counts", () => {
+  it("renders the 30-day feed in descending last-seen order with 30-day visit counts", () => {
     setLiveState([], [newerSighting, olderSighting]);
     render(<App />);
 
@@ -80,14 +85,14 @@ describe("dashboard", () => {
     expect(rows[1]).toHaveTextContent("32");
   });
 
-  it("opens details from the list and shows how many times the aircraft was seen", async () => {
+  it("opens details from the list and shows the 30-day visit count", async () => {
     const user = userEvent.setup();
     setLiveState([], [olderSighting]);
     render(<App />);
 
     fireEvent.click(screen.getByRole("button", { name: /N181SD/ }));
     expect(screen.getByRole("heading", { name: "N181SD" })).toBeInTheDocument();
-    expect(screen.getByText("Times seen")).toBeInTheDocument();
+    expect(screen.getByText("Visits (30 days)")).toBeInTheDocument();
     expect(screen.getByText("32")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back to previous view" }));
@@ -99,8 +104,7 @@ describe("dashboard", () => {
       ...routineAircraft,
       hex: "AF9999",
       callsign: "VIPER01",
-      interesting: true,
-      interestingReason: "emergency_squawk",
+      ...categorized(null, "7700"),
       squawk: "7700"
     };
 

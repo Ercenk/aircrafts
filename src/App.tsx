@@ -4,7 +4,9 @@ import { InterestingAircraftList } from "./components/InterestingAircraftList";
 import { StatusLine } from "./components/StatusLine";
 import type { Aircraft, InterestingAircraft } from "./domain";
 import type { AircraftInfo } from "./api";
+import { visitCount } from "./categories";
 import { useAircraftInfoLookup } from "./useAircraftInfoLookup";
+import { useCategoryOrder } from "./useCategoryOrder";
 import { useInterestingAircraft } from "./useInterestingAircraft";
 import { useInterestingAutoNav } from "./useInterestingAutoNav";
 import { useLiveAircraft } from "./useLiveAircraft";
@@ -54,8 +56,9 @@ const interestingToAircraft = (item: InterestingAircraft): Aircraft => ({
   photoUrl: null,
   photoKind: null,
   photoTitle: null,
-  interesting: true,
-  interestingReason: item.reason
+  categories: item.categories,
+  primaryCategory: item.primaryCategory,
+  visits30d: item.visits30d
 });
 
 const mergeAircraftInfo = (aircraft: Aircraft, info: AircraftInfo | null | undefined): Aircraft => {
@@ -86,6 +89,7 @@ export default function App() {
   const { isScreenBlank, wakeScreen } = useScreenBlanking(aircraft);
   const [searchQuery, setSearchQuery] = useState("");
   const interestingAircraft = useInterestingAircraft(THIRTY_DAYS_HOURS);
+  const categoryOrder = useCategoryOrder();
   const [selectedHex, setSelectedHex] = useState<string | null>(null);
   const [selectedSnapshot, setSelectedSnapshot] = useState<Aircraft | null>(null);
   const userDismissedHexesRef = useRef<Set<string>>(new Set());
@@ -119,10 +123,11 @@ export default function App() {
     },
     [enrichedAircraft, infoByHex, selectedHex, selectedSnapshot]
   );
-  const selectedTimesSeen = useMemo(
-    () => interestingAircraft.aircraft.find((item) => item.hex === selectedHex)?.timesSeen ?? null,
-    [interestingAircraft.aircraft, selectedHex]
-  );
+  const selectedVisits = useMemo(() => {
+    const listed = interestingAircraft.aircraft.find((item) => item.hex === selectedHex);
+    const live = enrichedAircraft.find((item) => item.hex === selectedHex);
+    return visitCount(live?.visits30d ?? listed?.visits30d ?? null, listed?.legacyVisits ?? null);
+  }, [enrichedAircraft, interestingAircraft.aircraft, selectedHex]);
 
   const handleSelectAircraft = (item: Aircraft) => {
     userDismissedHexesRef.current.delete(item.hex);
@@ -152,7 +157,8 @@ export default function App() {
     selectedHex,
     onSelectAircraft: handleSelectAircraft,
     onCloseDetail: handleAutoCloseDetail,
-    userDismissedHexes: userDismissedHexesRef.current
+    userDismissedHexes: userDismissedHexesRef.current,
+    categoryOrder
   });
 
   if (isScreenBlank) {
@@ -171,7 +177,7 @@ export default function App() {
       <AircraftDetail
         aircraft={selectedAircraft}
         initialInfo={infoByHex.get(selectedAircraft.hex)}
-        timesSeen={selectedTimesSeen}
+        visits={selectedVisits}
         onBack={handleManualCloseDetail}
       />
     );

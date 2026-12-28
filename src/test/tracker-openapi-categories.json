@@ -1,0 +1,25 @@
+{
+  "_source": "CategoryId enum from Ercenk/aircraft-tracker (categories.py CategoryId, exported as components.schemas.CategoryId in openapi.json). Refresh this copy from openapi.json when the tracker's category order changes.",
+  "components": {
+    "schemas": {
+      "CategoryId": {
+        "type": "string",
+        "enum": [
+          "emergency",
+          "watchlist",
+          "military",
+          "police",
+          "firefighting",
+          "medical",
+          "government",
+          "notable",
+          "rare_type",
+          "unusual_behaviour",
+          "helicopter",
+          "new",
+          "regular"
+        ]
+      }
+    }
+  }
+}

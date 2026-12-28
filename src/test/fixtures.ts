@@ -1,4 +1,8 @@
+import { resolveCategories } from "../categories";
 import type { Aircraft, HomePosition } from "../domain";
+
+/** Categories as the dashboard derives them from legacy tokens (and an optional live squawk). */
+export const categorized = (reason: string | null, squawk: string | null = null) => resolveCategories(undefined, reason, squawk);
 
 export const home: HomePosition = { latitude: 47.6062, longitude: -122.3321 };
 
@@ -20,8 +24,9 @@ export const routineAircraft: Aircraft = {
   photoUrl: "https://images.example/N123AB.jpg",
   photoKind: "exact",
   photoTitle: null,
-  interesting: false,
-  interestingReason: null
+  categories: [],
+  primaryCategory: null,
+  visits30d: null
 };
 
 export const interestingAircraft: Aircraft = {
@@ -32,6 +37,5 @@ export const interestingAircraft: Aircraft = {
   latitude: 47.607,
   longitude: -122.331,
   registration: null,
-  interesting: true,
-  interestingReason: "first_sighting,rare_type_UH1"
+  ...categorized("first_sighting,rare_type_UH1")
 };

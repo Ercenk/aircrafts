@@ -1,5 +1,6 @@
 import type { Aircraft, ConnectionState } from "../domain";
 import type { AircraftInfoMap } from "../useAircraftInfoLookup";
+import { CategoryPill } from "./CategoryPill";
 
 interface AircraftListProps {
   aircraft: Aircraft[];
@@ -32,7 +33,7 @@ export function AircraftList({ aircraft, connection, emptyMessage = "Nothing in 
           <span className="aircraft-row__identity">
             <strong>{item.callsign ?? item.hex}</strong>
             {item.registration && item.registration !== item.callsign && <small>{item.registration}</small>}
-            {item.interesting && <span className="interesting-badge">Interesting</span>}
+            <CategoryPill categories={item.categories} primaryCategory={item.primaryCategory} />
           </span>
           <span className="aircraft-row__metric aircraft-row__metric--owner">
             <small>Owner</small>

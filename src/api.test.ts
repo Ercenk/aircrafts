@@ -3,6 +3,7 @@ import {
   buildAircraftTypeQueries,
   cleanManufacturer,
   fetchAircraftInfo,
+  fetchCategoryOrder,
   isAcceptableAircraftImage,
   mergeInteresting,
   normalizeCurrentAircraft,
@@ -11,11 +12,13 @@ import {
   normalizeCommunityAircraftInfo,
   normalizeAircraftPhotoInfo,
   normalizeAircraftTypePhotoInfo,
+  normalizeCategoryOrder,
   normalizeHomePosition,
   normalizeInterestingAircraft,
   normalizeInterestingHexes
 } from "./api";
 import { afterEach, vi } from "vitest";
+import { DEFAULT_CATEGORY_ORDER } from "./categories";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -51,41 +54,100 @@ describe("API normalization", () => {
     });
   });
 
-  it("merges interesting identities case-insensitively without changing order", () => {
-    const aircraft = normalizeCurrentAircraft([{ hex: "abc123", distance: 0.1 }, { hex: "def456", distance: 0.2 }]);
-    const interesting = normalizeInterestingHexes({ results: ["ABC123", { icao: "def456" }] });
-
-    expect(mergeInteresting(aircraft, interesting).map((item) => item.interesting)).toEqual([true, true]);
-  });
-
-  it("detects interesting flags, reasons, and emergency squawks in the live payload", () => {
-    const aircraft = normalizeCurrentAircraft({
+  it("reads tracker categories and visits from the live payload", () => {
+    const [aircraft] = normalizeCurrentAircraft({
       aircraft: [
-        { hex: "abc123", is_interesting: true },
-        { hex: "def456", interesting_reason: "rare_type_HDJT" },
-        { hex: "fed789", squawk: "7700" }
+        {
+          hex: "abc123",
+          categories: [
+            { id: "police", label: "Police", details: ["Police Forces"] },
+            { id: "regular", label: "Regular", details: [] }
+          ],
+          primary_category: "police",
+          visits_30d: 12,
+          interesting_reason: "police,regular"
+        }
       ]
     });
 
-    expect(aircraft).toEqual(expect.arrayContaining([
-      expect.objectContaining({ hex: "ABC123", interesting: true }),
-      expect.objectContaining({ hex: "DEF456", interesting: true, interestingReason: "rare_type_HDJT" }),
-      expect.objectContaining({ hex: "FED789", interesting: true, interestingReason: "emergency_squawk" })
-    ]));
+    expect(aircraft).toMatchObject({ primaryCategory: "police", visits30d: 12 });
+    expect(aircraft.categories.map(({ id }) => id)).toEqual(["police", "regular"]);
   });
 
-  it("carries interesting reasons onto current aircraft", () => {
-    const aircraft = normalizeCurrentAircraft([{ hex: "a768ad", distance: 0.1 }]);
+  it("derives categories from legacy reasons and live emergency squawks", () => {
+    const aircraft = normalizeCurrentAircraft({
+      aircraft: [
+        { hex: "abc123", is_interesting: true },
+        { hex: "def456", interesting_reason: "first_sighting,rare_type_HDJT" },
+        { hex: "fed789", squawk: "7700", interesting_reason: "helicopter" }
+      ]
+    });
+
+    expect(aircraft.map(({ hex, primaryCategory, visits30d }) => ({ hex, primaryCategory, visits30d }))).toEqual([
+      { hex: "ABC123", primaryCategory: null, visits30d: null },
+      { hex: "DEF456", primaryCategory: "rare_type", visits30d: null },
+      { hex: "FED789", primaryCategory: "emergency", visits30d: null }
+    ]);
+    expect(aircraft[2].categories[0].details).toEqual(["squawk_7700"]);
+  });
+
+  it("fills live categories from the interesting list only when the live payload has none", () => {
+    const aircraft = normalizeCurrentAircraft([
+      { hex: "a768ad", distance: 0.1, squawk: "7600" },
+      { hex: "b00001", distance: 0.2, interesting_reason: "military" }
+    ]);
     const interesting = normalizeInterestingAircraft({
-      aircraft: [{ hex: "a768ad", interesting_reason: "first_sighting,rare_type_HDJT" }]
+      aircraft: [
+        { hex: "a768ad", interesting_reason: "first_sighting,rare_type_HDJT" },
+        { hex: "b00001", interesting_reason: "helicopter" }
+      ]
     });
+    const merged = mergeInteresting(
+      aircraft,
+      new Map(interesting.map((item) => [item.hex, { categories: item.categories, visits30d: item.visits30d }]))
+    );
 
-    expect(mergeInteresting(aircraft, new Map(interesting.map((item) => [item.hex, item.reason])))[0]).toMatchObject({
-      interesting: true,
-      interestingReason: "first_sighting,rare_type_HDJT"
-    });
+    expect(merged.map((item) => item.categories.map(({ id }) => id))).toEqual([
+      ["emergency", "rare_type", "new"],
+      ["military"]
+    ]);
+    expect(merged[0].primaryCategory).toBe("emergency");
   });
 
+  it("reads visits from new and old interesting summaries", () => {
+    const [current, oldWithVisits, oldSamples] = normalizeInterestingAircraft({
+      aircraft: [
+        { hex: "a00001", last_seen: 3, categories: [], visits_30d: 4, visit_count: 40, times_seen: 400 },
+        { hex: "a00002", last_seen: 2, visit_count: 6, times_seen: 60 },
+        { hex: "a00003", last_seen: 1, times_seen: 7 }
+      ]
+    });
+
+    expect([current, oldWithVisits, oldSamples].map(({ visits30d, legacyVisits }) => [visits30d, legacyVisits])).toEqual([
+      [4, 40],
+      [null, 6],
+      [null, 7]
+    ]);
+  });
+
+  it("orders /categories definitions by rank and ignores unknown ids", () => {
+    expect(
+      normalizeCategoryOrder({
+        categories: [
+          { id: "military", label: "Military", rank: 3 },
+          { id: "future_thing", label: "Future", rank: 2 },
+          { id: "emergency", label: "Emergency", rank: 1 }
+        ]
+      })
+    ).toEqual(["emergency", "military"]);
+  });
+
+  it("falls back to the built-in category order when /categories is missing", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Not Found", { status: 404 }));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await expect(fetchCategoryOrder()).resolves.toEqual(DEFAULT_CATEGORY_ORDER);
+  });
   it("normalizes structured origin and destination airport objects from interesting aircraft", () => {
     expect(
       normalizeInterestingAircraft({
