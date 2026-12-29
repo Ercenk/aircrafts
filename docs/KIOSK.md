@@ -34,7 +34,7 @@ Build the app as usual and copy `dist/` to the Pi (for example with `scp`).
 Then, on the Pi, from this repository:
 
 ```sh
-sudo deployment/scripts/install.sh --dist /home/pi/releases/aircrafts-dist
+sudo ./install.sh --dist /home/pi/releases/aircrafts-dist
 sudoedit /etc/aircrafts/kiosk.env
 ```
 
@@ -78,8 +78,12 @@ For an already installed kiosk with a local GitHub checkout and Node.js 20.19+
 or 22.12+, run this from the checkout as its owner (not with `sudo`):
 
 ```sh
-deployment/scripts/update.sh
+./update.sh
 ```
+
+These scripts (`install.sh`, `update.sh`, `rollback.sh`, `verify.sh`) live at
+the repository root. The old `deployment/scripts/` paths remain as thin
+wrappers, so a checkout still running the previous `update.sh` updates cleanly.
 
 For an older checkout, first run `git pull --ff-only` once to get the new
 script. The branch must have a GitHub upstream and the checkout must have no
@@ -94,8 +98,8 @@ To deploy a prebuilt bundle instead, copy a complete `dist/` to the Pi and
 run:
 
 ```sh
-sudo deployment/scripts/update.sh --dist /home/pi/releases/new-dist
-deployment/scripts/verify.sh
+sudo ./update.sh --dist /home/pi/releases/new-dist
+./verify.sh
 ```
 
 Both modes use a timestamped release directory and an atomic `current`
@@ -104,21 +108,21 @@ it leaves the previous release available for manual rollback. To return to
 the most recent other release:
 
 ```sh
-sudo deployment/scripts/rollback.sh
+sudo ./rollback.sh
 ```
 
 Or choose a release directory name shown by:
 
 ```sh
 find /opt/aircrafts/releases -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
-sudo deployment/scripts/rollback.sh 20260829T120000Z-1234
+sudo ./rollback.sh 20260829T120000Z-1234
 ```
 
 Keep at least one known-good release until the new one has passed verification.
 
 `update.sh` publishes only the built app. After changes to
 `deployment/kiosk_server.py`, the systemd unit, or other deployment files,
-rerun `sudo deployment/scripts/install.sh --dist "$PWD/dist"` from the
+rerun `sudo ./install.sh --dist "$PWD/dist"` from the
 updated checkout. It keeps the existing `/etc/aircrafts/kiosk.env`.
 
 ## Boot verification
@@ -126,7 +130,7 @@ updated checkout. It keeps the existing `/etc/aircrafts/kiosk.env`.
 Run this from the Wayland desktop after a reboot:
 
 ```sh
-deployment/scripts/verify.sh
+./verify.sh
 curl -fsS http://127.0.0.1:8080/__kiosk__/config.json
 ```
 

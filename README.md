@@ -119,7 +119,7 @@ npm run build
 
 ## Pi kiosk
 
-On an installed Pi kiosk, run `deployment/scripts/update.sh` from the clean
+On an installed Pi kiosk, run `./update.sh` from the clean
 GitHub checkout as its owner. It fast-forwards, installs locked dependencies,
 builds, restarts the kiosk, and verifies the local server. See
 [docs/KIOSK.md](./docs/KIOSK.md) for first install, prerequisites, and rollback.
